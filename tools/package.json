@@ -1,0 +1,1 @@
+{ "name": "link-match-tools", "private": true, "type": "module", "scripts": { "build": "node bake.mjs" }, "dependencies": { "meshoptimizer": "^1.3.0" } }

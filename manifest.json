@@ -1,0 +1,1 @@
+{ "name": "点心连连看", "short_name": "点心连连看", "start_url": "./", "display": "standalone", "orientation": "portrait", "background_color": "#2b6b64", "theme_color": "#2b6b64", "icons": [{ "src": "img/icon.png", "sizes": "512x512", "type": "image/png" }] }
