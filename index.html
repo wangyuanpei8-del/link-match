@@ -31,6 +31,13 @@
 <section id="book"><button class="ic" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg></button><h2 id="name"></h2><p id="ate"></p></section>
 <div id="toast"></div><div id="shout"></div>
 <div id="sheet"><div id="card"></div></div>
+<div id="wx" hidden><div class="arrow">↗</div><h2>请用浏览器打开</h2><ol><li>点右上角的 <b>···</b></li><li>选“在默认浏览器中打开”或“在 Safari 中打开”</li></ol><button id="wxcopy">复制网址</button><button id="wxgo" class="lite">就在微信里玩</button></div>
+<script>
+// 微信里没法添加到桌面，先教人换到浏览器
+if (/MicroMessenger/i.test(navigator.userAgent)) { var w = document.getElementById('wx'), c = document.getElementById('wxcopy'); w.hidden = false;
+  c.onclick = function () { var t = document.createElement('textarea'); t.value = location.href; t.style.cssText = 'position:fixed;opacity:0;user-select:text;-webkit-user-select:text'; document.body.appendChild(t); t.select(); t.setSelectionRange(0, 999); var ok = document.execCommand('copy'); t.remove(); c.textContent = ok ? '已复制，去浏览器里粘贴' : location.host + location.pathname; };
+  document.getElementById('wxgo').onclick = function () { w.hidden = true; }; }
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
