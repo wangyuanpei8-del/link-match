@@ -1,6 +1,7 @@
 // 连连看的规则，不碰画面。grid 是 rows×cols 的一维数组，-1 是空格，0 到 15 是点心，加 32 是关在蒸笼里的，99 是饼干砖
 export const COLS = 7, ROWS = 10;
-export function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// 带存取的随机数：存档时记下 f.at()，恢复时 f.to(它)，后面的洗牌就和没退出过一样
+export function rng(seed) { let a = seed >>> 0; const f = () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.at = () => a; f.to = v => { a = v | 0; }; return f; }
 export const shuffled = (a, R) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = R() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
 const free = (g, c, r) => c < 0 || r < 0 || c >= COLS || r >= ROWS || g[r * COLS + c] < 0;
 function clear(g, c0, r0, c1, r1) { // 两点之间（不含两端）是否全空，必须同行或同列
@@ -52,10 +53,15 @@ export function settle(g, rule) {
   if (rule === 'center') for (let c = 0; c < COLS; c++) { const h = ROWS >> 1, A = col(c, h - 1, -1), B = col(c, h, ROWS); line(A, A); line(B, B); }
   return moved ? from : null;
 }
-// 难度：时间一炉比一炉紧，机关从第 3 炉起一样一样加；每 5 炉有一炉轻松的；15 炉以后三种机关一起上
-export const easy = n => n % 5 === 0, timeFor = n => Math.max(60, Math.round(91 - n * 2.2)) + (easy(n) ? 12 : 0), gainFor = n => Math.max(.95, 1.35 - n * .03), kindsFor = n => Math.min(16, 13 + (n / 4 | 0));
-export function feats(n) {
-  const c = n % 3, all = n >= 15, two = n > 6, e = easy(n), on = (first, skip) => n === first || (e ? n > 5 && (n / 5 | 0) % 3 === skip : all || (two && c !== skip));
-  return { lids: on(3, 0) ? Math.min(12, 4 + (n >> 1)) : 0, walls: on(4, 1) ? Math.min(8, 2 + (n >> 3) * 2) : 0, fuse: on(6, 2) ? Math.max(7, 12 - (n >> 2)) : 0 };
+// 节奏：前 5 炉松；每 5 炉一个挑战（hard），挑战后面跟一个奖励（gift），其余是平常炉（norm）。消消乐也用这个节奏
+export const kindOf = n => n % 5 === 0 ? 'hard' : n > 5 && n % 5 === 1 ? 'gift' : 'norm', TAG = { hard: '挑战', gift: '奖励', norm: '' };
+export const timeFor = n => ({ hard: Math.max(60, Math.round(91 - n * 1.4)), gift: 90, norm: n < 5 ? 112 - n * 2 : Math.max(70, Math.round(96 - n * 1.3)) })[kindOf(n)];
+export const gainFor = n => ({ hard: Math.max(.95, 1.4 - n * .03), gift: 1.8, norm: n < 5 ? 1.7 : Math.max(1.05, 1.5 - n * .025) })[kindOf(n)];
+export const kindsFor = n => kindOf(n) === 'gift' ? 9 : n < 5 ? 11 : Math.min(16, 13 + (n / 4 | 0));
+export const comboFor = n => (n < 5 || kindOf(n) === 'gift' ? 4 : 3.1); // 连击能等几秒
+export function feats(n) { // 机关：第 3 炉蒸笼、第 4 炉饼干砖、第 7 炉快糊；平常炉最多两样，只有 15 起的挑战三样齐上；奖励炉没有
+  const k = kindOf(n), c = n % 3; if (k === 'gift' || n < 3) return { lids: 0, walls: 0, fuse: 0 };
+  const on = (first, skip) => k === 'hard' ? n > first && (n >= 15 || n === 5 || (n / 5 | 0) % 3 !== skip) : n === first || (n > 7 && c !== skip), up = k === 'hard' ? 2 : 0;
+  return { lids: on(3, 0) ? Math.min(12, 4 + (n >> 2) + up) : 0, walls: on(4, 1) ? Math.min(8, 2 + (n >> 3) * 2) : 0, fuse: on(7, 2) ? Math.max(7, 13 - (n >> 2) - up / 2) : 0 };
 }
 export const slack = f => Math.max(0, Math.min(3, f - 1)); // 连输两次起放宽，最多三档

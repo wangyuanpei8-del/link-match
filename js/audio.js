@@ -33,7 +33,9 @@ function revive() {
 export function away(hidden) { if (!ctx) return; const c = ctx; if (hidden) { c.suspend()?.catch?.(() => { }); return; } stuck = false; Promise.resolve(c.state === 'running' ? c.suspend() : 0).catch(() => { }).then(() => { if (c === ctx) revive(); }); }
 export const info = () => ({ ctx, stuck, state: ctx?.state });
 const play = (n, rate = 1, vol = 1, at = 0) => { if (!on || !ctx || ctx.state !== 'running' || !B[n]) return; const s = ctx.createBufferSource(); s.buffer = B[n]; s.playbackRate.value = rate; if (vol === 1) s.connect(out); else { const g = ctx.createGain(); g.gain.value = vol; s.connect(g).connect(out); } s.start(at ? ctx.currentTime + at : 0); };
-const SCALE = [0, 2, 4, 7, 9]; const step = n => 2 ** ((SCALE[n % 5] + 12 * Math.floor(n / 5)) / 12);
 export const tap = () => play('tap', .97 + Math.random() * .06), drop = () => play('drop'), no = () => play('no'), plates = () => play('plates'), win = () => play('win'), lose = () => play('lose'), tick = () => play('tick'), boom = () => play('boom'), smash = () => { play('boom', 1.2); play('crunch0', .8); }, gift = () => { play('bell', 1.5); play('bell', 2, .8, .09); play('bell', 3, .6, .18); };
-export const match = c => { const n = Math.min(c - 1, 14); play('bell', step(n)); if (c > 3) play('bell', step(n + 2), .5, .045); if (c > 9) play('bell', step(n + 4), .4, .09); play('crunch' + (Math.random() * 3 | 0), .92 + Math.random() * .16, .9, .05); if (c >= 5 && c % 5 === 0) play('boom', 1, .8, .05); };
+// 连击音是一段写好的旋律（五声音阶，数字是离主音几个半音），每 5 下落在重音上；第 20 下以后从第 11 下接着循环
+const TUNE = [0, 2, 4, 7, 9, 7, 9, 12, 14, 16, 14, 16, 12, 14, 19, 16, 19, 21, 19, 24], semi = s => 2 ** (s / 12);
+export const match = (c, hot) => { const n = c <= 20 ? c - 1 : 10 + (c - 11) % 10, s = TUNE[n], big = c >= 5 && c % 5 === 0; play('bell', semi(s)); if (c > 3) play('bell', semi(s - 12), .35, .02); if (hot) play('bell', semi(s + 12), .3, .07); play('crunch' + (Math.random() * 3 | 0), .92 + Math.random() * .16, .9, .05); if (big) { play('boom', 1, .85, .05); play('bell', semi(s + 7), .5, .05); play('bell', semi(s + 4), .4, .1); } };
+export const fever = () => { [0, 4, 7, 12, 16].forEach((s, i) => play('bell', semi(s), .6, i * .05)); play('boom', .8, 1, .2); };
 export const setOn = v => { on = v; if (out) out.gain.value = v ? .8 : 0; };

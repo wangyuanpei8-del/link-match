@@ -1,5 +1,5 @@
 // 画面：直接用 WebGL2，不带引擎，载入快、每帧省。影子和遮蔽都提前烘在顶点和贴图里
-import { SWEETS } from './sweets.js?v=4';
+import { SWEETS } from './sweets.js?v=5';
 const PITCH = 1.02, FOV = .19, KEY = (v => v.map(x => x / Math.hypot(...v)))([-.5, .95, .42]), VIEW = [0, Math.sin(PITCH), Math.cos(PITCH)], f3 = v => `vec3(${v.map(x => x.toFixed(4)).join()})`;
 export const CELLZ = 1.18, CAP = 44, NK = SWEETS.length;
 const HEAD = `#version 300 es
@@ -58,9 +58,9 @@ const SRC = {
 };
 export class Stage {
   constructor(cv) {
-    this.cv = cv; const gl = this.gl = cv.getContext('webgl2', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); if (!gl) throw Error('no-webgl2');
+    this.cv = cv; const gl = this.gl = cv.getContext('webgl2', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }) || cv.getContext('webgl2'); if (!gl) throw Error('no-webgl2');
     this.P = {}; for (const [k, [v, f]] of Object.entries(SRC)) this.P[k] = this.program(v, f, k);
-    this.VP = new Float32Array(16); this.fever = 0; this.board = [0, 0, 3.5, 5]; this.items = new Float32Array(CAP * NK * 8); this.tiles = new Float32Array(160 * 12); this.lines = [];
+    this.VP = new Float32Array(16); this.VQ = new Float32Array(16); this.kx = this.ky = 0; this.kz = 1; this.fever = 0; this.board = [0, 0, 3.5, 5]; this.items = new Float32Array(CAP * NK * 8); this.tiles = new Float32Array(160 * 12); this.lines = [];
   }
   program(v, f, name) {
     const gl = this.gl, p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(name + ' ' + gl.getShaderInfoLog(o)); gl.attachShader(p, o); }
@@ -117,6 +117,8 @@ export class Stage {
     const s = SWEETS[k], cs = [s.c1, s.c1, s.c2, 0xfff2d8], from = this.pi; for (let i = 0; i < n; i++) { const o = this.pi * 12, a = Math.random() * 6.283, e = Math.random(), v = (1.6 + 2.6 * Math.random()) * power, c = cs[Math.random() * 4 | 0]; this.pd.set([x + Math.cos(a) * .14, .18 + .3 * e, z + Math.sin(a) * .14, t + Math.random() * .02, Math.cos(a) * v, 2.6 + 3.4 * e * power, Math.sin(a) * v, Math.random(), (c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255, .03 + .042 * Math.random() ** 2], o); this.pi = (this.pi + 1) % 700; }
     this.pend = Math.max(this.pend || 0, t + 1.05); const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); if (this.pi > from) gl.bufferSubData(gl.ARRAY_BUFFER, from * 48, this.pd, from * 12, (this.pi - from) * 12); else gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pd);
   }
+  // 清盘时从上面撒一场糖粒
+  rain(w, h, n, t) { const from = this.pi; for (let i = 0; i < n; i++) { const c = [0xef3f50, 0xffc24a, 0x58b7ff, 0x8be05a, 0xfff2d8][Math.random() * 5 | 0]; this.pd.set([(Math.random() - .5) * w, 3 + Math.random() * 2.5, (Math.random() - .5) * h, t + Math.random() * .35, (Math.random() - .5) * 1.5, 1 + Math.random(), 1, .85 + .15 * Math.random(), (c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255, .05 + .035 * Math.random()], this.pi * 12); this.pi = (this.pi + 1) % 700; } this.pend = Math.max(this.pend || 0, t + 1.4); const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pd); }
   flash(x, y, z, size, c, t) { const gl = this.gl, o = this.gi * 8; this.gd.set([x, y, z, t, (c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255, size], o); gl.bindBuffer(gl.ARRAY_BUFFER, this.gb); gl.bufferSubData(gl.ARRAY_BUFFER, o * 4, this.gd, o, 8); this.gi = (this.gi + 1) % 40; this.gend = t + .45; }
   line(pts, color, t) { let L = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push([pts[i - 1], pts[i], L]); L += l; } this.lines.push({ seg, L, c: [(color >> 16) / 255, (color >> 8 & 255) / 255, (color & 255) / 255], t }); if (this.lines.length > 16) this.lines.shift(); }
   busy(t) { return t < this.pend || t < this.gend || this.lines.length > 0; }
@@ -125,7 +127,8 @@ export class Stage {
     const gl = this.gl, P = this.P, cnt = this.cnt || (this.cnt = new Int32Array(NK)), I = this.items, T = this.tiles; cnt.fill(0); let nt = 0;
     for (const q of list) { if (q.s > .004 && cnt[q.k] < CAP) { const o = (q.k * CAP + cnt[q.k]++) * 8; I[o] = q.x; I[o + 1] = q.y; I[o + 2] = q.z; I[o + 3] = q.yaw; I[o + 4] = q.s; I[o + 5] = q.sy; I[o + 6] = q.glow; I[o + 7] = q.tilt; } if (q.ts > .004 && nt < 160) { const o = nt++ * 12; T[o] = q.x; T[o + 1] = q.ty ?? q.y; T[o + 2] = q.z; T[o + 3] = 0; T[o + 4] = T[o + 5] = q.ts; T[o + 6] = q.glow; T[o + 7] = 0; T[o + 8] = q.k; T[o + 10] = q.sp || 0; T[o + 11] = .96; T[o + 9] = Math.max(0, Math.min(1, q.s * 1.3 - .3)) * bakeS; } }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.iItems); gl.bufferData(gl.ARRAY_BUFFER, I, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, this.iTiles); gl.bufferData(gl.ARRAY_BUFFER, T, gl.DYNAMIC_DRAW);
-    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); const use = k => { gl.useProgram(P[k].p); gl.uniformMatrix4fv(P[k].u.VP, false, this.VP); return P[k].u; };
+    const V = this.VQ, U = this.VP; for (let i = 0; i < 16; i += 4) { V[i] = U[i] * this.kz + this.kx * U[i + 3]; V[i + 1] = U[i + 1] * this.kz + this.ky * U[i + 3]; V[i + 2] = U[i + 2]; V[i + 3] = U[i + 3]; } // 镜头的轻微一震只加在画面上，点按判定不受影响
+    gl.viewport(0, 0, this.cv.width, this.cv.height); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); const use = k => { gl.useProgram(P[k].p); gl.uniformMatrix4fv(P[k].u.VP, false, V); return P[k].u; };
     let u = use('item'); gl.uniform1f(u.bakeS, bakeS); const M = hero || this.M; for (let k = 0; k < NK; k++) if (cnt[k]) { gl.bindVertexArray(M[k].va); gl.drawElementsInstanced(gl.TRIANGLES, M[k].n, gl.UNSIGNED_SHORT, M[k].io, cnt[k]); }
     if (nt) { use('tile'); gl.bindVertexArray(this.tva); gl.drawElementsInstanced(gl.TRIANGLES, this.tn, gl.UNSIGNED_SHORT, 0, nt); }
     if (t < this.pend) { u = use('crumb'); gl.uniform1f(u.t, t); gl.bindVertexArray(this.pva); gl.drawElementsInstanced(gl.TRIANGLES, this.pn, gl.UNSIGNED_SHORT, 0, 700); }

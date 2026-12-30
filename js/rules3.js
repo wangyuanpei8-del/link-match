@@ -50,9 +50,9 @@ export function mix(g, R) { const at = g.map((o, i) => plain(o) ? i : -1).filter
 /* ---------- 关卡 ---------- */
 const FAM = [[4, 10, 11], [2, 14], [5, 8, 9], [1, 15], [0, 12, 6], [7], [13], [3]]; // 同一组颜色相近，一关里每组只出一种，免得看花眼
 export function level3(n, R) {
-  const kinds = n < 3 ? 5 : 6, fam = [...FAM].map(f => [R(), f[R() * f.length | 0]]).sort((a, b) => a[0] - b[0]).slice(0, kinds).map(f => f[1]);
-  const wave = (n - 1) % 5, hard = Math.min(1, n / 40), ng = n < 3 ? 1 : n < 8 ? 2 : 3, goals = fam.slice(0, ng).map(k => [k, 0]), walls = n >= 4 && wave !== 0 && wave !== 2 ? Math.min(12, 4 + (n >> 2)) : 0, lids = n >= 6 && wave !== 1 && wave !== 4 ? Math.min(14, 5 + (n >> 2)) : 0;
-  const m0 = Math.round(24 - 6 * hard - (wave === 4 ? 2 : 0)), m = m0 + (n > 2 ? 1 : 0) + Math.round(4 * hard), each = Math.round(m0 * ([0, 1.12, .92, .72][ng] + hard * [0, .3, .17, .1][ng]) * (kinds === 5 ? 1.28 : 1) * (wave === 4 ? 1.08 : wave === 0 ? .9 : 1)); goals.forEach(g => g[1] = each); if (walls) goals.push([17, walls]); if (lids) goals.push([16, lids]);
+  const gift = n > 5 && n % 5 === 1, kinds = n < 3 || gift ? 5 : 6, fam = [...FAM].map(f => [R(), f[R() * f.length | 0]]).sort((a, b) => a[0] - b[0]).slice(0, kinds).map(f => f[1]);
+  const wave = (n - 1) % 5, hard = Math.min(1, n / 40), ng = n < 3 ? 1 : n < 8 ? 2 : 3, goals = fam.slice(0, ng).map(k => [k, 0]), walls = n >= 4 && wave !== 0 && wave !== 2 ? Math.min(12, 4 + (n >> 2)) : 0, lids = n >= 6 && !gift && wave !== 1 && wave !== 4 ? Math.min(14, 5 + (n >> 2)) : 0;
+  const m0 = Math.round(24 - 6 * hard - (wave === 4 ? 2 : 0)), m = m0 + (n > 2 ? 1 : 0) + (n < 5 ? 2 : 0) + Math.round(4 * hard), each = Math.round(m0 * ([0, 1.12, .92, .72][ng] + hard * [0, .3, .17, .1][ng]) * (kinds === 5 ? 1.28 : 1) * (n < 5 ? .88 : wave === 4 ? 1.08 : wave === 0 ? .9 : 1)); goals.forEach(g => g[1] = each); if (walls) goals.push([17, walls]); if (lids) goals.push([16, lids]);
   return { n, kinds: fam, moves: m, goals: goals.slice(-4), walls, lids };
 }
 export function deal3(L, R) {
