@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <title>点心连连看</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="description" content="精致 3D 点心的连连看，每天打几把。">
+<meta name="description" content="精致 3D 点心的连连看和消消乐，每天打几把。">
 <meta name="theme-color" content="#2b6b64">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="点心连连看">
 <link rel="apple-touch-icon" href="img/icon.png"><link rel="icon" href="img/icon.png"><link rel="manifest" href="manifest.json">
-<link rel="preload" href="assets/board.bin" as="fetch" crossorigin><link rel="modulepreload" href="js/gl.js"><link rel="modulepreload" href="js/rules.js"><link rel="modulepreload" href="js/sweets.js"><link rel="modulepreload" href="js/audio.js">
-<link rel="stylesheet" href="style.css">
+<link rel="preload" href="assets/board.bin?v=2" as="fetch" crossorigin><link rel="modulepreload" href="js/gl.js?v=2"><link rel="modulepreload" href="js/rules.js?v=2"><link rel="modulepreload" href="js/sweets.js?v=2"><link rel="modulepreload" href="js/audio.js?v=2"><link rel="modulepreload" href="js/rules3.js?v=2"><link rel="modulepreload" href="js/play3.js?v=2"><link rel="modulepreload" href="js/guide.js?v=2">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body class="boot">
 <div id="stage"><canvas id="cv"></canvas><input id="buzz" type="checkbox" switch hidden tabindex="-1" aria-hidden="true"></div>
@@ -18,17 +18,17 @@
 
 <section id="home">
   <h1>点心<span>连连看</span></h1>
-  <p id="bests"></p>
-  <div class="btns"><button id="play" data-a="play"></button><div class="two"><button id="day" class="milk" data-a="day">今日一盘<small></small></button><button class="milk" data-a="book">点心图鉴<small>16 种</small></button></div></div>
+  <div class="btns"><button id="play" class="go" data-a="play"></button><button id="m3" class="go blue" data-a="m3"></button><div class="two"><button id="day" class="milk" data-a="day">今日一盘<small></small></button><button class="milk" data-a="guide">玩法说明<small>怎么消</small></button><button class="milk" data-a="book">图鉴<small>16 种</small></button></div></div>
   <button class="ic gear" data-a="set" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></button>
 </section>
 
 <section id="hud">
-  <header><button class="ic" data-a="set" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12"/></svg></button><div class="mid"><span id="lv"></span><div id="bar"><i id="fill"></i></div></div><b id="score">0</b></header>
+  <header><button class="ic" data-a="set" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12"/></svg></button><div class="mid"><span id="lv"></span><div id="bar"><i id="fill"></i></div></div><div id="moves">还剩 <b></b> 步</div><b id="score">0</b></header><div id="goals"></div>
   <footer><button id="hint" class="tool" data-a="hint"><svg viewBox="0 0 24 24"><path d="M9 17c0-2-3-3.500-3-7a6 6 0 0 1 12 0c0 3.500-3 5-3 7zM10 20.500h4"/></svg>提示<em id="nh"></em></button><div id="combo"><span>连击 <b></b></span><i></i></div><button id="mix" class="tool" data-a="mix"><svg viewBox="0 0 24 24"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c2 0 3.200-1.500 4-3.200M13 10.200C13.800 8.500 15 7 17 7h3M17.500 4.500 20 7l-2.500 2.500M17.500 14.500 20 17l-2.500 2.500"/></svg>洗牌<em id="nm"></em></button></footer>
 </section>
 
 <section id="book"><button class="ic" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg></button><h2 id="name"></h2><p id="ate"></p></section>
+<em class="fuse" hidden></em><em class="fuse" hidden></em><em class="fuse" hidden></em>
 <div id="toast"></div><div id="shout"></div>
 <div id="sheet"><div id="card"></div></div>
 <div id="wx" hidden><div class="arrow">↗</div><h2>请用浏览器打开</h2><ol><li>点右上角的 <b>···</b></li><li>选“在默认浏览器中打开”或“在 Safari 中打开”</li></ol><button id="wxcopy">复制网址</button><button id="wxgo" class="lite">就在微信里玩</button></div>
@@ -38,6 +38,6 @@ if (/MicroMessenger/i.test(navigator.userAgent)) { var w = document.getElementBy
   c.onclick = function () { var t = document.createElement('textarea'); t.value = location.href; t.style.cssText = 'position:fixed;opacity:0;user-select:text;-webkit-user-select:text'; document.body.appendChild(t); t.select(); t.setSelectionRange(0, 999); var ok = document.execCommand('copy'); t.remove(); c.textContent = ok ? '已复制，去浏览器里粘贴' : location.host + location.pathname; };
   document.getElementById('wxgo').onclick = function () { w.hidden = true; }; }
 </script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

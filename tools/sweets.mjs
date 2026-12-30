@@ -154,6 +154,26 @@ function gelato() {
   const wafer = (x, y, z) => { const q = rz(-.45)(x - .13, y - .33, z + .03); return cyl(q[0], q[1], q[2], .042, .17, .01); };
   const r = rx(-1.12), t = rz(.34); return pose([P(min2(cn, rim), (x, y, z) => mixc(hex(0xd58f3f), hex(0xf0b767), clamp(.5 + .6 * fbm(x * 9, y * 9, z * 9))), .3, .15, .4), P(sc, (x, y, z) => mixc(hex(0x6fd9b8), hex(0x98ecd2), clamp(.5 + .7 * fbm(x * 6, y * 6, z * 6))), .5, .5, .2), P(chip, hex(0x3a1a10), .6, 0, 0), P(wafer, (x, y, z) => { const q = rz(-.45)(x - .13, y - .33, z + .03); return mixc(hex(0xe0a050), hex(0x7a3d18), ss(.2, .6, sin(q[1] * 55 + atan2(q[2], q[0]) * 2))); }, .3, .1, .3)], (x, y, z) => { const a = r(x, y - .235, z + .06); return t(...a).map((v, i) => v + (i == 1 ? .02 : 0)); });
 }
+// 三样机关：合着的蒸笼、饼干砖、彩虹糖
+function steamer() {
+  const bam = bake(hex(0xc58a45), hex(0xdba65e), hex(0xecc383), 7), N = 26;
+  const ring = (x, y, z, y0, y1, R) => { const r = hypot(x, z); return max(abs(r - R + .03) - .03, abs(y - (y0 + y1) / 2) - (y1 - y0) / 2) - .006 + .0035 * cos(atan2(z, x) * N * 2); };
+  const body = (x, y, z) => max(ring(x, y, z, .012, .2, .4)), hoop = (x, y, z) => min(...[.05, .165, .255].map(h => torus(x, y - h, z, .402, .017)));
+  const lid = (x, y, z) => { const r = hypot(x, z), top = .3 + .075 * (1 - (r / .38) ** 2); return smax(max(r - .385, .2 - y), (y - top - .009 * sin((x + z) * 62) * sin((x - z) * 62)) * .8, .03) * .85; };
+  const knob = (x, y, z) => { const q = ry(-.5)(x, y, z), r = hypot(q[0], q[1] - .36); return max(hypot(r - .085, q[2]) - .021, .34 - q[1]); };
+  return [P(body, bam, .3, .1, .5), P(hoop, bake(hex(0x9a5f26), hex(0xb1742f), hex(0xc58a45), 9), .4, .1, .3), P(lid, (x, y, z) => mixc(bam(x, y, z), hex(0xa56a2c), ss(.1, .8, -sin((x + z) * 62) * sin((x - z) * 62)) * .7), .3, .1, .4), P(knob, hex(0x8a4f1e), .5, .1, .2)];
+}
+function brick() {
+  const one = (x, y, z, a) => { const q = ry(a)(x, y, z), u = q[0], v = q[2], e = .014 * cos(u * 52), f = .014 * cos(v * 52); const d = box(u, q[1], v, .375 + f, .085, .375 + e, .03); let h = 9; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) h = min(h, hypot(u - i * .19, v - j * .19)); return smax(d * .85, -max(h - .021, .05 - q[1]), .012) + .003 * noise(x * 30, y * 30, z * 30); };
+  const col = (x, y, z) => { const r = max(abs(x), abs(z)); return mixc(bake(hex(0xdba050), hex(0xe9b566), hex(0xf4cd88), 7)(x, y, z), hex(0xa8602a), ss(.29, .4, r) * .75); };
+  return [P((x, y, z) => one(x, y - .09, z, .06), col, .22, .1, .7), P((x, y, z) => box(x, y - .2, z, .335, .04, .335, .03) + .008 * noise(x * 9, 0, z * 9), hex(0x4a2012), .8, .1, .05), P((x, y, z) => one(x, y - .315, z, -.05), col, .22, .1, .7)];
+}
+function lolly() {
+  const R = .325, cs = [0xff3f55, 0xff9a2a, 0xffdf3a, 0x4fc85a, 0x35a8f2, 0x9a5fe8].map(hex), arm = (x, y) => { const r = hypot(x, y), a = atan2(y, x) / (2 * PI) * 6 + r * 7.5; return ((a % 6) + 6) % 6; };
+  const parts = cs.map((c, i) => P((x, y, z) => { const t = arm(x, y), f = abs(((t - i - .5 + 9) % 6) - 3), r = hypot(x, y); const d = smax(hypot(max(r - R + .075, 0), z) - .085 + .012 * ss(.3, .5, f), r - R, .02); return max(d, (f - .5) * min(r, .3) * .75) * .8; }, c, .95, .4, 0));
+  parts.push(P((x, y, z) => caps(x, y, z, [0, -.24, 0], [0, -.6, 0], .026), hex(0xffffff), .5, .3, .1), P((x, y, z) => { const v = y + .36; const a = abs(x); return min(egg(a - .075, v - .022 * 0, z - .05, .075, .05, .028), ball(x, v, z - .055, .034)); }, hex(0xff5a86), .7, .3, .05));
+  const r = rx(-.85), t = rz(.22); return pose(parts, (x, y, z) => t(...r(x, y - .31, z + .1)));
+}
 const min2 = (a, b) => (x, y, z) => min(a(x, y, z), b(x, y, z));
 
 export const SWEETS = [
@@ -161,4 +181,5 @@ export const SWEETS = [
   ['donut', '草莓甜甜圈', donut, 0xff7fb0, 0xffe14d], ['tart', '葡式蛋挞', tart, 0xffcf33, 0xd8923f], ['dango', '三色团子', dango, 0xff9db4, 0x8fc85a], ['cupcake', '蓝莓杯子蛋糕', cupcake, 0xb088f0, 0x33428a],
   ['croissant', '黄油可颂', croissant, 0xe0923a, 0xf8cf82], ['pudding', '焦糖布丁', pudding, 0xffd45e, 0x8a3a10], ['pig', '小猪奶黄包', pig, 0xffb9bd, 0xffe08a], ['melon', '西瓜雪糕', melon, 0xf5404f, 0x3fae4e],
   ['onigiri', '海苔饭团', onigiri, 0xffffff, 0x1f382c], ['choco', '金箔巧克力', choco, 0x54251a, 0xffcf4a], ['roll', '抹茶红豆卷', roll, 0x86b23e, 0xfffaf0], ['gelato', '薄荷冰淇淋', gelato, 0x86e3c8, 0xe0a050],
+  ['steamer', '小蒸笼', steamer, 0xdba65e, 0xffffff], ['brick', '饼干砖', brick, 0xe9b566, 0x6a3018], ['lolly', '彩虹糖', lolly, 0xff3f55, 0x35a8f2],
 ];

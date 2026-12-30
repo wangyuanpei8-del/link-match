@@ -1,7 +1,7 @@
 // 画面：直接用 WebGL2，不带引擎，载入快、每帧省。影子和遮蔽都提前烘在顶点和贴图里
-import { SWEETS } from './sweets.js';
+import { SWEETS } from './sweets.js?v=2';
 const PITCH = 1.02, FOV = .19, KEY = (v => v.map(x => x / Math.hypot(...v)))([-.5, .95, .42]), VIEW = [0, Math.sin(PITCH), Math.cos(PITCH)], f3 = v => `vec3(${v.map(x => x.toFixed(4)).join()})`;
-export const CELLZ = 1.18, CAP = 16;
+export const CELLZ = 1.18, CAP = 44, NK = SWEETS.length;
 const HEAD = `#version 300 es
 precision highp float;`;
 const LIT = `const vec3 L=${f3(KEY)},V=${f3(VIEW)};
@@ -22,12 +22,17 @@ const SRC = {
       vec3 h=normalize(L+V),r=reflect(-V,m);float gl=c.a,e=exp2(3.+gl*6.5);float s=pow(max(dot(m,h),0.),e)*(e+8.)*.012*gl*gl*x.y;
       float b=box(r,mix(.5,.05,gl))*gl*gl*(.075+.5*fr)*x.x;col+=vec3(1.,.97,.9)*(min(s,2.2)+b*2.1);
       col=mix(col,col*1.12+vec3(.13,.09,.05),g);F=vec4(tone(col),1.);}`],
-  tile: [`${HEAD}layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=3) in vec4 iK;${IVS}uniform mat4 VP;out vec3 n,o;flat out vec2 k;out float g;
-    void main(){mat3 R;vec3 p=place(aP,R);n=R*aN;o=aP;k=iK.xy;g=iB.z;gl_Position=VP*vec4(p,1.);}`,
-  `${HEAD}in vec3 n,o;flat in vec2 k;in float g;uniform sampler2D S;out vec4 F;${LIT}
-    void main(){vec3 m=normalize(n);vec2 u=clamp(o.xz+.5,.012,.988);float top=smoothstep(.9,.99,n.y),s=mix(1.,texture(S,(u+vec2(mod(k.x,4.),floor(k.x/4.)))*.25).r,top*k.y);
+  tile: [`${HEAD}layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=3) in vec4 iK;${IVS}uniform mat4 VP;out vec3 n,o;flat out vec4 k;out float g;
+    void main(){mat3 R;vec3 p=place(aP,R);n=R*aN;o=aP;k=iK;g=iB.z;gl_Position=VP*vec4(p,1.);}`,
+  `${HEAD}in vec3 n,o;flat in vec4 k;in float g;uniform sampler2D S;out vec4 F;${LIT}
+    void main(){vec3 m=normalize(n);vec2 u=clamp(o.xz+.5,.012,.988);float top=smoothstep(.9,.99,n.y),s=mix(1.,texture(S,(u+vec2(mod(k.x+.5,5.)-.5,floor((k.x+.5)/5.)))*.2).r,top*k.y);
       vec2 e=abs(o.xz)-vec2(.32,.385);float rd=length(max(e,0.))+min(max(e.x,e.y),0.)-.15,rim=smoothstep(-.125,-.113,rd)*(1.-smoothstep(-.092,-.08,rd));
-      vec3 a=mix(vec3(.98,.86,.68),vec3(.78,.42,.12),rim*top*.8);a=mix(a,vec3(1.,.40,.03),g*.95);
+      vec3 a=mix(vec3(.98,.86,.68),vec3(.78,.42,.12),rim*top*.8);if(k.z>.5){vec2 q=o.xz;vec3 sp;
+        if(k.z<2.5){float v=k.z<1.5?q.x:q.y,w=k.z<1.5?q.y:q.x;float ch=fract((abs(v)*1.+abs(w)*.55)*6.);float st=smoothstep(.0,.06,ch)*(1.-smoothstep(.5,.56,ch));sp=mix(vec3(1.,.93,.90),k.z<1.5?vec3(.92,.03,.10):vec3(.02,.25,.85),st);}
+        else if(k.z<3.5){float an=atan(q.y,q.x)*12./6.28318;float st=smoothstep(-.08,.08,sin(an*6.28318));sp=mix(vec3(1.,.50,.02),vec3(.42,.02,.30),st);}
+        else sp=.5+.5*cos(6.28318*(atan(q.y,q.x)/6.28318+vec3(0.,.33,.67)));
+        a=mix(a,sp,k.w);}
+      a=mix(a,vec3(1.,.40,.03),g*.95);
       float df=clamp((dot(m,L)+.25)/1.25,0.,1.);vec3 col=a*(vec3(1.05,.98,.87)*df*mix(vec3(.10,.09,.10),vec3(1.),s)+vec3(.30,.33,.36)*(.55+.45*s)*(m.y*.35+.65));
       float fr=pow(1.-max(dot(m,V),0.),4.);col+=vec3(1.,.97,.9)*box(reflect(-V,m),.09)*(.05+.6*fr)*(.4+.6*s);F=vec4(tone(col),1.);}`],
   cloth: [`${HEAD}layout(location=0) in vec2 aP;uniform mat4 VP;out vec2 w;void main(){w=aP*40.;gl_Position=VP*vec4(w.x,-.13,w.y,1.);}`,
@@ -55,7 +60,7 @@ export class Stage {
   constructor(cv) {
     this.cv = cv; const gl = this.gl = cv.getContext('webgl2', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); if (!gl) throw Error('no-webgl2');
     this.P = {}; for (const [k, [v, f]] of Object.entries(SRC)) this.P[k] = this.program(v, f, k);
-    this.VP = new Float32Array(16); this.fever = 0; this.board = [0, 0, 3.5, 5]; this.items = new Float32Array(CAP * 16 * 8); this.tiles = new Float32Array(160 * 12); this.lines = [];
+    this.VP = new Float32Array(16); this.fever = 0; this.board = [0, 0, 3.5, 5]; this.items = new Float32Array(CAP * NK * 8); this.tiles = new Float32Array(160 * 12); this.lines = [];
   }
   program(v, f, name) {
     const gl = this.gl, p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(name + ' ' + gl.getShaderInfoLog(o)); gl.attachShader(p, o); }
@@ -85,7 +90,7 @@ export class Stage {
       const p = [], ix = [], A = 6, B = 4; for (let j = 0; j <= B; j++) for (let i = 0; i < A; i++) { const v = j / B * Math.PI, u = i / A * 2 * Math.PI; p.push(Math.cos(v), Math.sin(v) * Math.cos(u), Math.sin(v) * Math.sin(u)); if (j < B) { const a = j * A + i, b = j * A + (i + 1) % A; ix.push(a, a + A, b, b, a + A, b + A); } }
       this.pn = ix.length; this.pd = new Float32Array(700 * 12).fill(-99); this.pi = 0; this.pva = gl.createVertexArray(); gl.bindVertexArray(this.pva); this.buf(new Float32Array(p)); this.attr(0, 3, F, false, 12, 0); this.buf(new Uint16Array(ix), false, gl.ELEMENT_ARRAY_BUFFER); this.pb = this.buf(this.pd, true); this.attr(1, 4, F, false, 48, 0, 1); this.attr(2, 4, F, false, 48, 16, 1); this.attr(3, 4, F, false, 48, 32, 1);
     }
-    this.gd = new Float32Array(24 * 8).fill(-99); this.gi = 0; this.gva = gl.createVertexArray(); gl.bindVertexArray(this.gva); Q(); this.gb = this.buf(this.gd, true); this.attr(1, 4, F, false, 32, 0, 1); this.attr(2, 4, F, false, 32, 16, 1); gl.bindVertexArray(null);
+    this.gd = new Float32Array(40 * 8).fill(-99); this.gi = 0; this.gva = gl.createVertexArray(); gl.bindVertexArray(this.gva); Q(); this.gb = this.buf(this.gd, true); this.attr(1, 4, F, false, 32, 0, 1); this.attr(2, 4, F, false, 32, 16, 1); gl.bindVertexArray(null);
     const tex = (u, mip) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); mip(); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); };
     tex(0, () => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, shadowImg); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2); });
     tex(1, () => { const S = 128, h = new Float32Array(S * S * 3); let sd = 9; const r = () => (sd = sd * 16807 % 2147483647) / 2147483647; for (let i = 0; i < h.length; i++) h[i] = r(); const d = new Uint8Array(S * S * 4); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) for (let c = 0; c < 3; c++) { let s = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) s += h[((y + a + S) % S * S + (x + b + S) % S) * 3 + c] * (2 - Math.abs(a)) * (2 - Math.abs(b)) / 16; d[(y * S + x) * 4 + c] = Math.max(0, Math.min(255, 128 + (s - .5) * 420)); d[(y * S + x) * 4 + 3] = 255; } gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); });
@@ -108,16 +113,16 @@ export class Stage {
     const s = SWEETS[k], cs = [s.c1, s.c1, s.c2, 0xfff2d8], from = this.pi; for (let i = 0; i < n; i++) { const o = this.pi * 12, a = Math.random() * 6.283, e = Math.random(), v = (1.6 + 2.6 * Math.random()) * power, c = cs[Math.random() * 4 | 0]; this.pd.set([x + Math.cos(a) * .14, .18 + .3 * e, z + Math.sin(a) * .14, t + Math.random() * .02, Math.cos(a) * v, 2.6 + 3.4 * e * power, Math.sin(a) * v, Math.random(), (c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255, .03 + .042 * Math.random() ** 2], o); this.pi = (this.pi + 1) % 700; }
     this.pend = Math.max(this.pend || 0, t + 1.05); const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); if (this.pi > from) gl.bufferSubData(gl.ARRAY_BUFFER, from * 48, this.pd, from * 12, (this.pi - from) * 12); else gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pd);
   }
-  flash(x, y, z, size, c, t) { const gl = this.gl, o = this.gi * 8; this.gd.set([x, y, z, t, (c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255, size], o); gl.bindBuffer(gl.ARRAY_BUFFER, this.gb); gl.bufferSubData(gl.ARRAY_BUFFER, o * 4, this.gd, o, 8); this.gi = (this.gi + 1) % 24; this.gend = t + .45; }
-  line(pts, color, t) { let L = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push([pts[i - 1], pts[i], L]); L += l; } this.lines.push({ seg, L, c: [(color >> 16) / 255, (color >> 8 & 255) / 255, (color & 255) / 255], t }); if (this.lines.length > 4) this.lines.shift(); }
+  flash(x, y, z, size, c, t) { const gl = this.gl, o = this.gi * 8; this.gd.set([x, y, z, t, (c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255, size], o); gl.bindBuffer(gl.ARRAY_BUFFER, this.gb); gl.bufferSubData(gl.ARRAY_BUFFER, o * 4, this.gd, o, 8); this.gi = (this.gi + 1) % 40; this.gend = t + .45; }
+  line(pts, color, t) { let L = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push([pts[i - 1], pts[i], L]); L += l; } this.lines.push({ seg, L, c: [(color >> 16) / 255, (color >> 8 & 255) / 255, (color & 255) / 255], t }); if (this.lines.length > 16) this.lines.shift(); }
   busy(t) { return t < this.pend || t < this.gend || this.lines.length > 0; }
   // list: [{k,x,y,z,yaw,s,sy,glow,tilt,ts}]，ts 是盘子大小，0 就不画盘子
   draw(list, t, hero, bakeS = 1) {
-    const gl = this.gl, P = this.P, cnt = this.cnt || (this.cnt = new Int32Array(16)), I = this.items, T = this.tiles; cnt.fill(0); let nt = 0;
-    for (const q of list) { if (q.s > .004 && cnt[q.k] < CAP) { const o = (q.k * CAP + cnt[q.k]++) * 8; I[o] = q.x; I[o + 1] = q.y; I[o + 2] = q.z; I[o + 3] = q.yaw; I[o + 4] = q.s; I[o + 5] = q.sy; I[o + 6] = q.glow; I[o + 7] = q.tilt; } if (q.ts > .004 && nt < 160) { const o = nt++ * 12; T[o] = q.x; T[o + 1] = q.ty ?? q.y; T[o + 2] = q.z; T[o + 3] = 0; T[o + 4] = T[o + 5] = q.ts; T[o + 6] = q.glow; T[o + 7] = 0; T[o + 8] = q.k; T[o + 9] = Math.max(0, Math.min(1, q.s * 1.3 - .3)) * bakeS; } }
+    const gl = this.gl, P = this.P, cnt = this.cnt || (this.cnt = new Int32Array(NK)), I = this.items, T = this.tiles; cnt.fill(0); let nt = 0;
+    for (const q of list) { if (q.s > .004 && cnt[q.k] < CAP) { const o = (q.k * CAP + cnt[q.k]++) * 8; I[o] = q.x; I[o + 1] = q.y; I[o + 2] = q.z; I[o + 3] = q.yaw; I[o + 4] = q.s; I[o + 5] = q.sy; I[o + 6] = q.glow; I[o + 7] = q.tilt; } if (q.ts > .004 && nt < 160) { const o = nt++ * 12; T[o] = q.x; T[o + 1] = q.ty ?? q.y; T[o + 2] = q.z; T[o + 3] = 0; T[o + 4] = T[o + 5] = q.ts; T[o + 6] = q.glow; T[o + 7] = 0; T[o + 8] = q.k; T[o + 10] = q.sp || 0; T[o + 11] = .96; T[o + 9] = Math.max(0, Math.min(1, q.s * 1.3 - .3)) * bakeS; } }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.iItems); gl.bufferData(gl.ARRAY_BUFFER, I, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, this.iTiles); gl.bufferData(gl.ARRAY_BUFFER, T, gl.DYNAMIC_DRAW);
     gl.viewport(0, 0, this.cv.width, this.cv.height); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); const use = k => { gl.useProgram(P[k].p); gl.uniformMatrix4fv(P[k].u.VP, false, this.VP); return P[k].u; };
-    let u = use('item'); gl.uniform1f(u.bakeS, bakeS); const M = hero || this.M; for (let k = 0; k < 16; k++) if (cnt[k]) { gl.bindVertexArray(M[k].va); gl.drawElementsInstanced(gl.TRIANGLES, M[k].n, gl.UNSIGNED_SHORT, M[k].io, cnt[k]); }
+    let u = use('item'); gl.uniform1f(u.bakeS, bakeS); const M = hero || this.M; for (let k = 0; k < NK; k++) if (cnt[k]) { gl.bindVertexArray(M[k].va); gl.drawElementsInstanced(gl.TRIANGLES, M[k].n, gl.UNSIGNED_SHORT, M[k].io, cnt[k]); }
     if (nt) { use('tile'); gl.bindVertexArray(this.tva); gl.drawElementsInstanced(gl.TRIANGLES, this.tn, gl.UNSIGNED_SHORT, 0, nt); }
     if (t < this.pend) { u = use('crumb'); gl.uniform1f(u.t, t); gl.bindVertexArray(this.pva); gl.drawElementsInstanced(gl.TRIANGLES, this.pn, gl.UNSIGNED_SHORT, 0, 700); }
     gl.disable(gl.CULL_FACE); u = use('cloth'); gl.uniform4fv(u.B, this.board); gl.uniform1f(u.fever, this.fever); gl.bindVertexArray(this.cva); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); // 桌布最后画，被盘子挡住的像素就不用算了
@@ -126,7 +131,7 @@ export class Stage {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
     this.lines = this.lines.filter(l => t - l.t < .36); for (const l of this.lines) { const a = Math.max(0, t - l.t), D = this.ld; let n = 0; for (const [p, q, s] of l.seg) { const dx = q[0] - p[0], dz = q[1] - p[1], m = Math.hypot(dx, dz) || 1, ux = dx / m * .4, uz = dz / m * .4, c = [[p[0] - ux - uz, p[1] - uz + ux], [q[0] + ux - uz, q[1] + uz + ux], [p[0] - ux + uz, p[1] - uz - ux], [q[0] + ux + uz, q[1] + uz - ux]]; for (const i of [0, 1, 2, 2, 1, 3]) { D[n++] = c[i][0]; D[n++] = c[i][1]; D[n++] = c[i][0] - p[0]; D[n++] = c[i][1] - p[1]; D[n++] = dx; D[n++] = dz; D[n++] = s; D[n++] = l.L; } }
       gl.bindBuffer(gl.ARRAY_BUFFER, this.lb); gl.bufferData(gl.ARRAY_BUFFER, D, gl.DYNAMIC_DRAW); u = use('line'); gl.uniform4f(u.T, Math.min(1, a / .07 + .15), 1 - Math.max(0, (a - .16) / .2), 0, 0); gl.uniform3fv(u.C, l.c); gl.bindVertexArray(this.lva); gl.drawArrays(gl.TRIANGLES, 0, n / 8); }
-    if (t < this.gend) { u = use('glow'); gl.uniform1f(u.t, t); gl.bindVertexArray(this.gva); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 24); }
+    if (t < this.gend) { u = use('glow'); gl.uniform1f(u.t, t); gl.bindVertexArray(this.gva); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 40); }
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.depthMask(true); gl.bindVertexArray(null);
   }
 }

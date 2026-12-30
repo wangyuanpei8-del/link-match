@@ -1,4 +1,4 @@
-// 连连看的规则，不碰画面。grid 是 rows×cols 的一维数组，-1 是空格
+// 连连看的规则，不碰画面。grid 是 rows×cols 的一维数组，-1 是空格，0 到 15 是点心，加 32 是关在蒸笼里的，99 是饼干砖
 export const COLS = 7, ROWS = 10;
 export function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 export const shuffled = (a, R) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = R() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -9,7 +9,7 @@ function clear(g, c0, r0, c1, r1) { // 两点之间（不含两端）是否全�
 }
 // 找最短的一条拐弯不超过两次的路，返回拐点数组 [[c,r],...]，没有就返回 null
 export function path(g, a, b) {
-  if (a === b || g[a] < 0 || g[a] !== g[b]) return null;
+  if (a === b || g[a] < 0 || g[a] > 15 || g[a] !== g[b]) return null;
   const c0 = a % COLS, r0 = a / COLS | 0, c1 = b % COLS, r1 = b / COLS | 0; let best = null, len = 1e9;
   const put = p => { const q = p.filter((v, i) => !i || v[0] !== p[i - 1][0] || v[1] !== p[i - 1][1]); let l = q.length * .1; for (let i = 1; i < q.length; i++) l += Math.abs(q[i][0] - q[i - 1][0]) + Math.abs(q[i][1] - q[i - 1][1]); if (l < len) { len = l; best = q; } };
   const same = (c, r, C, R) => c === C && r === R;
@@ -18,22 +18,25 @@ export function path(g, a, b) {
   return best;
 }
 export function findMove(g) {
-  const by = new Map(); g.forEach((k, i) => { if (k >= 0) (by.get(k) || by.set(k, []).get(k)).push(i); });
+  const by = new Map(); g.forEach((k, i) => { if (k >= 0 && k < 16) (by.get(k) || by.set(k, []).get(k)).push(i); });
   let best = null, len = 99; for (const L of by.values()) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const p = path(g, L[i], L[j]); if (p) { let l = p.length * 3; for (let n = 1; n < p.length; n++) l += Math.abs(p[n][0] - p[n - 1][0]) + Math.abs(p[n][1] - p[n - 1][1]); if (l < len) { len = l; best = [L[i], L[j]]; } } }
   return best;
 }
-export function deal(kinds, R) { // 每种都成双，保证开局有得消
-  const pairs = COLS * ROWS / 2, bag = []; for (let i = 0; i < pairs; i++) bag.push(kinds[i % kinds.length], kinds[i % kinds.length]);
-  let g; do g = shuffled(bag, R); while (!findMove(g)); return g;
+export const WALL = 99, LID = 32;
+export function deal(kinds, R, f = {}) { // 每种都成双，保证开局有得消
+  const n = COLS * ROWS - (f.walls || 0), bag = Array(f.walls || 0).fill(WALL); for (let i = 0; i < n / 2; i++) bag.push(kinds[i % kinds.length], kinds[i % kinds.length]);
+  let g; do { g = shuffled(bag, R); const at = shuffled(g.map((k, i) => k < 16 ? i : -1).filter(i => i >= 0), R).slice(0, f.lids || 0); for (const i of at) g[i] += LID; } while (!findMove(g)); return g;
 }
-// 洗牌：返回 from 数组，新的第 i 格来自旧的 from[i] 格。空格不动
+export const around = i => { const c = i % COLS, r = i / COLS | 0, o = []; if (c) o.push(i - 1); if (c < COLS - 1) o.push(i + 1); if (r) o.push(i - COLS); if (r < ROWS - 1) o.push(i + COLS); return o; };
+export const done = g => !g.some(k => k >= 0 && k !== WALL);
+// 洗牌：返回 from 数组，新的第 i 格来自旧的 from[i] 格。空格、蒸笼和砖不动
 export function reshuffle(g, R) {
-  const cells = g.map((k, i) => k >= 0 ? i : -1).filter(i => i >= 0); if (!cells.length) return null;
-  const build = src => { const from = g.map(() => -1); cells.forEach((c, i) => from[c] = src[i]); return from; }, look = from => from.map(f => f < 0 ? -1 : g[f]);
+  const cells = g.map((k, i) => k >= 0 && k < 16 ? i : -1).filter(i => i >= 0), two = cells.find((c, i) => cells.some((d, j) => j > i && g[d] === g[c])); if (two === undefined) return null;
+  const build = src => { const from = g.map((k, i) => k > 15 ? i : -1); cells.forEach((c, i) => from[c] = src[i]); return from; }, look = from => from.map(f => f < 0 ? -1 : g[f]);
   for (let n = 0; n < 60; n++) { const f = build(shuffled(cells, R)); if (findMove(look(f))) return f; }
   // 实在洗不出来（只剩几个且互相挡住）：直接把一对放到能连上的两格
-  const pair = cells.filter(c => g[c] === g[cells[0]]).slice(0, 2), rest = shuffled(cells.filter(c => !pair.includes(c)), R), test = g.map(k => k < 0 ? -1 : 0);
-  for (const a of cells) for (const b of cells) if (a < b && path(test, a, b)) { const f = g.map(() => -1); let n = 0; for (const c of cells) f[c] = c === a ? pair[0] : c === b ? pair[1] : rest[n++]; return f; }
+  const pair = cells.filter(c => g[c] === g[two]).slice(0, 2), rest = shuffled(cells.filter(c => !pair.includes(c)), R), test = g.map(k => k < 0 ? -1 : k < 16 ? 0 : k);
+  for (const a of cells) for (const b of cells) if (a < b && path(test, a, b)) { const f = g.map((k, i) => k > 15 ? i : -1); let n = 0; for (const c of cells) f[c] = c === a ? pair[0] : c === b ? pair[1] : rest[n++]; return f; }
   return null;
 }
 export const RULES = { still: '', down: '消掉后，上面的会掉下来', left: '消掉后，全都往左靠', split: '消掉后，左右两边散开', center: '消掉后，上下往中间挤' };
@@ -49,5 +52,9 @@ export function settle(g, rule) {
   if (rule === 'center') for (let c = 0; c < COLS; c++) { const h = ROWS >> 1, A = col(c, h - 1, -1), B = col(c, h, ROWS); line(A, A); line(B, B); }
   return moved ? from : null;
 }
-export const timeFor = level => Math.max(80, 125 - (level - 1) * 4);
-export const kindsFor = level => Math.min(15, 11 + (level >> 1));
+// 难度：每一炉时间更紧、种类更多，机关从第 2 炉起一样一样加进来
+export const timeFor = n => Math.max(42, 88 - (n - 1) * 4), gainFor = n => Math.max(.85, 1.3 - n * .04), kindsFor = n => Math.min(16, 13 + (n / 3 | 0));
+export function feats(n) {
+  const c = n % 4, all = n >= 10, lids = n === 3 || all || (n > 5 && c !== 1), walls = n === 4 || all || (n > 5 && c !== 2), fuse = n === 5 || all || (n > 5 && c !== 3);
+  return { lids: lids ? Math.min(14, 4 + n) : 0, walls: walls ? Math.min(8, 2 + (n >> 2) * 2) : 0, fuse: fuse ? Math.max(6, 11 - (n >> 2)) : 0 };
+}
