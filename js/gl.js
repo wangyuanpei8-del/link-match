@@ -1,5 +1,5 @@
 // 画面：直接用 WebGL2，不带引擎，载入快、每帧省。影子和遮蔽都提前烘在顶点和贴图里
-import { SWEETS } from './sweets.js?v=3';
+import { SWEETS } from './sweets.js?v=4';
 const PITCH = 1.02, FOV = .19, KEY = (v => v.map(x => x / Math.hypot(...v)))([-.5, .95, .42]), VIEW = [0, Math.sin(PITCH), Math.cos(PITCH)], f3 = v => `vec3(${v.map(x => x.toFixed(4)).join()})`;
 export const CELLZ = 1.18, CAP = 44, NK = SWEETS.length;
 const HEAD = `#version 300 es
@@ -68,6 +68,10 @@ export class Stage {
   }
   buf(data, dyn, target = this.gl.ARRAY_BUFFER) { const gl = this.gl, b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); return b; }
   attr(loc, n, type, norm, stride, off, div = 0) { const gl = this.gl; gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, type, norm, stride, off); gl.vertexAttribDivisor(loc, div); }
+  one(ab, k, ib) { const h = new Uint32Array(ab, 0, 2), out = []; out[k] = this.vao(this.buf(new Uint8Array(ab, 8, h[0])), new Uint8Array(ab, 8 + h[0], h[1]), SWEETS[k].hero, k, ib); this.gl.bindVertexArray(null); return out; }
+  vao(vb, idx, [vo, n, io], k, ib) { const gl = this.gl, va = gl.createVertexArray(); gl.bindVertexArray(va); this.buf(idx, false, gl.ELEMENT_ARRAY_BUFFER); gl.bindBuffer(gl.ARRAY_BUFFER, vb); const o = vo * 20; this.attr(0, 3, gl.SHORT, true, 20, o); this.attr(1, 3, gl.BYTE, true, 20, o + 8); this.attr(2, 4, gl.UNSIGNED_BYTE, true, 20, o + 12); this.attr(3, 4, gl.UNSIGNED_BYTE, true, 20, o + 16); gl.bindBuffer(gl.ARRAY_BUFFER, ib); this.attr(4, 4, gl.FLOAT, false, 32, k * CAP * 32, 1); this.attr(5, 4, gl.FLOAT, false, 32, k * CAP * 32 + 16, 1); return { va, n, io }; }
+  // 特效第一次画时显卡要现准备，会顿一下；开场盖着加载页先各画一遍
+  warm(list) { this.line([[0, 0], [1, 0]], 0xffffff, 0); this.burst(0, 0, 0, 40, 1, 0); this.flash(0, .3, 0, 1, 0xffffff, 0); this.fever = .5; this.draw(list, .08); this.fever = 0; this.lines = []; this.pend = this.gend = 0; }
   meshes(ab, lod, ib) { // 每种点心一个顶点数组对象，实例数据各占一段
     const gl = this.gl, h = new Uint32Array(ab, 0, 2), vb = this.buf(new Uint8Array(ab, 8, h[0])), out = [], eb = gl.createBuffer();
     SWEETS.forEach((s, k) => { const [vo, n, io] = s[lod], va = gl.createVertexArray(); gl.bindVertexArray(va); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); if (!k) gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(ab, 8 + h[0], h[1]), gl.STATIC_DRAW);

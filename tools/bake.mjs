@@ -1,8 +1,8 @@
-// 把点心雕成网格，烘好每个顶点的环境遮蔽和影子，输出 assets/board.bin（棋盘用）、assets/hero.bin（图鉴放大用）、assets/shadow.png、js/sweets.js
+// 把点心雕成网格，烘好每个顶点的环境遮蔽和影子，输出 assets/board.bin（棋盘用）、assets/hero/*.bin（图鉴放大用，一种一个文件）、assets/shadow.png、js/sweets.js
 // 用法：npm install 之后 node bake.mjs [只做某几个的名字，仅预览用]
 import fs from 'node:fs'; import zlib from 'node:zlib'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import os from 'node:os';
 import { MeshoptSimplifier as MS } from 'meshoptimizer'; import { SWEETS } from './sweets.mjs';
-const H = .0085, KEY = (v => v.map(x => x / Math.hypot(...v)))([-.5, .95, .42]), SH = 96;
+const H = .0085, KEY = (v => v.map(x => x / Math.hypot(...v)))([-.5, .95, .42]), SH = 96, LIMIT = 3600;
 export function mesh(part, all) {
   const { d } = part, B = 8, X = [-.62, -.06, -.62], N = [146, 128, 146].map(n => Math.ceil(n / B) * B), nx = N[0] + 1, ny = N[1] + 1, nz = N[2] + 1, F = new Float32Array(nx * ny * nz).fill(1), at = (i, j, k) => i + nx * (j + ny * k);
   const active = [], half = B * H / 2, rad = half * Math.sqrt(3) * 1.9 + .02;
@@ -39,12 +39,12 @@ function make(k) {
   const [name, , f] = SWEETS[k], parts = f(), L = light(parts), out = {};
   const raw = parts.map(p => mesh(p, parts));
   for (const [lod, err, cw] of [['board', .0027, .17], ['hero', .0009, .1]]) {
-    const V = [], I = []; let base = 0;
+    let V, I, k2 = 1; do { V = []; I = []; let base = 0; // 棋盘用的每种不超过 LIMIT 个三角形，超了就再简化一轮
     raw.forEach((m, q) => {
-      const p = parts[q]; if (!m.idx.length) return; let [ids] = MS.simplifyWithAttributes(m.idx, m.pos, 3, m.at, 6, [cw * .45, cw * .45, cw * .45, cw, cw, cw], null, 0, err, ['ErrorAbsolute']);
+      const p = parts[q]; if (!m.idx.length) return; let [ids] = MS.simplifyWithAttributes(m.idx, m.pos, 3, m.at, 6, [cw * .45, cw * .45, cw * .45, cw, cw, cw], null, 0, err * k2, ['ErrorAbsolute']);
       if (lod === 'board') { const back = v => m.at[v * 6 + 1] * .852 + m.at[v * 6 + 2] * .523 < -.45, K = []; for (let i = 0; i < ids.length; i += 3) if (!(back(ids[i]) && back(ids[i + 1]) && back(ids[i + 2]))) K.push(ids[i], ids[i + 1], ids[i + 2]); ids = K; } // 棋盘上永远看不到的背面不要
       const map = new Map(); for (const v of ids) { if (!map.has(v)) { map.set(v, base + map.size); const P = [...m.pos.subarray(v * 3, v * 3 + 3)], A = m.at.subarray(v * 6, v * 6 + 6), n = [A[0], A[1], A[2]], o = n.map((x, i) => P[i] + x * .006); V.push([P, n, [A[3], A[4], A[5]], p.g, L.ao(P, n, true), n[0] * KEY[0] + n[1] * KEY[1] + n[2] * KEY[2] < -.2 ? 0 : L.shade(...o), p.t, p.n]); } I.push(map.get(v)); } base += map.size;
-    });
+    }); k2 *= 1.18; } while (lod === 'board' && I.length / 3 > LIMIT);
     const b = Buffer.alloc(V.length * 20); V.forEach(([P, n, c, g, ao, sh, t, gr], i) => { const o = i * 20; for (let a = 0; a < 3; a++) { b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, P[a])) * 32767), o + a * 2); b.writeInt8(Math.round(n[a] * 127), o + 8 + a); b.writeUInt8(Math.round(Math.max(0, Math.min(1, c[a])) * 255), o + 12 + a); } [g, ao, sh, t, gr].forEach((v, a) => b.writeUInt8(Math.round(Math.max(0, Math.min(1, v)) * 255), [o + 15, o + 16, o + 17, o + 18, o + 19][a])); });
     const ib = Buffer.from(V.length > 65535 ? new Uint32Array(I).buffer : new Uint16Array(I).buffer); if (V.length > 65535) throw Error(name + ' 顶点太多'); out[lod] = { v: b, i: ib, nv: V.length, ni: I.length };
   }
@@ -58,7 +58,7 @@ if (isMainThread) {
   const t0 = Date.now(), jobs = SWEETS.map((_, i) => i), res = [], n = Math.min(os.cpus().length, 8);
   await Promise.all(Array.from({ length: n }, () => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: 1 }); const next = () => { if (!jobs.length) { w.terminate(); ok(); } else w.postMessage(jobs.shift()); }; w.on('message', r => { if (r !== 'ready') { res[r.k] = r; console.log(r.name, '棋盘', r.out.board.ni / 3, '图鉴', r.out.hero.ni / 3, '三角形，高', r.top.toFixed(2)); } next(); }); w.on('error', no); })));
   const A = new URL('../assets/', import.meta.url), meta = SWEETS.map(([id, name, , c1, c2], k) => ({ id, name, c1, c2, top: +res[k].top.toFixed(3) }));
-  for (const lod of ['board', 'hero']) { const vs = [], is = []; let vo = 0, io = 0; res.forEach((r, k) => { const o = r.out[lod]; meta[k][lod] = [vo, o.ni, io]; vs.push(Buffer.from(o.v)); is.push(Buffer.from(o.i)); vo += o.nv; io += o.ni; }); const vb = Buffer.concat(vs), ib = Buffer.concat(is), hd = Buffer.alloc(8); hd.writeUInt32LE(vb.length, 0); hd.writeUInt32LE(ib.length, 4); fs.writeFileSync(new URL(lod + '.bin', A), Buffer.concat([hd, vb, ib])); console.log(lod, vo, '顶点', io / 3, '三角形', ((vb.length + ib.length) / 1024 | 0) + 'KB'); }
+  for (const lod of ['board', 'hero']) { const vs = [], is = []; let vo = 0, io = 0; res.forEach((r, k) => { const o = r.out[lod]; meta[k][lod] = [vo, o.ni, io]; vs.push(Buffer.from(o.v)); is.push(Buffer.from(o.i)); vo += o.nv; io += o.ni; }); const vb = Buffer.concat(vs), ib = Buffer.concat(is), hd = Buffer.alloc(8); hd.writeUInt32LE(vb.length, 0); hd.writeUInt32LE(ib.length, 4); if (lod === 'board') fs.writeFileSync(new URL(lod + '.bin', A), Buffer.concat([hd, vb, ib])); else res.forEach((r, k) => { const o = r.out.hero, h = Buffer.alloc(8); h.writeUInt32LE(o.v.length, 0); h.writeUInt32LE(o.i.length, 4); fs.mkdirSync(new URL('hero/', A), { recursive: true }); fs.writeFileSync(new URL(`hero/${r.name}.bin`, A), Buffer.concat([h, Buffer.from(o.v), Buffer.from(o.i)])); meta[k].hero = [0, o.ni, 0]; }); console.log(lod, vo, '顶点', io / 3, '三角形', ((vb.length + ib.length) / 1024 | 0) + 'KB'); }
   const at = Buffer.alloc(SH * 5 * SH * 5); res.forEach((r, k) => { for (let y = 0; y < SH; y++) Buffer.from(r.sh).copy(at, ((k / 5 | 0) * SH + y) * SH * 5 + (k % 5) * SH, y * SH, y * SH + SH); }); fs.writeFileSync(new URL('shadow.png', A), png(SH * 5, SH * 5, at));
   fs.writeFileSync(new URL('../js/sweets.js', import.meta.url), '// 由 tools/bake.mjs 生成，不要手改\nexport const SWEETS = ' + JSON.stringify(meta).replaceAll('},{', '},\n{') + ';\n'); console.log((Date.now() - t0) / 1000 + ' 秒');
 } else { await MS.ready; parentPort.on('message', k => parentPort.postMessage(make(k))); parentPort.postMessage('ready'); }

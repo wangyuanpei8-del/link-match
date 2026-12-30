@@ -52,9 +52,10 @@ export function settle(g, rule) {
   if (rule === 'center') for (let c = 0; c < COLS; c++) { const h = ROWS >> 1, A = col(c, h - 1, -1), B = col(c, h, ROWS); line(A, A); line(B, B); }
   return moved ? from : null;
 }
-// 难度：每一炉时间更紧、种类更多，机关从第 2 炉起一样一样加进来
-export const timeFor = n => Math.max(42, 88 - (n - 1) * 4), gainFor = n => Math.max(.85, 1.3 - n * .04), kindsFor = n => Math.min(16, 13 + (n / 3 | 0));
+// 难度：时间一炉比一炉紧，机关从第 3 炉起一样一样加；每 5 炉有一炉轻松的；15 炉以后三种机关一起上
+export const easy = n => n % 5 === 0, timeFor = n => Math.max(60, Math.round(91 - n * 2.2)) + (easy(n) ? 12 : 0), gainFor = n => Math.max(.95, 1.35 - n * .03), kindsFor = n => Math.min(16, 13 + (n / 4 | 0));
 export function feats(n) {
-  const c = n % 4, all = n >= 10, lids = n === 3 || all || (n > 5 && c !== 1), walls = n === 4 || all || (n > 5 && c !== 2), fuse = n === 5 || all || (n > 5 && c !== 3);
-  return { lids: lids ? Math.min(14, 4 + n) : 0, walls: walls ? Math.min(8, 2 + (n >> 2) * 2) : 0, fuse: fuse ? Math.max(6, 11 - (n >> 2)) : 0 };
+  const c = n % 3, all = n >= 15, two = n > 6, e = easy(n), on = (first, skip) => n === first || (e ? n > 5 && (n / 5 | 0) % 3 === skip : all || (two && c !== skip));
+  return { lids: on(3, 0) ? Math.min(12, 4 + (n >> 1)) : 0, walls: on(4, 1) ? Math.min(8, 2 + (n >> 3) * 2) : 0, fuse: on(6, 2) ? Math.max(7, 12 - (n >> 2)) : 0 };
 }
+export const slack = f => Math.max(0, Math.min(3, f - 1)); // 连输两次起放宽，最多三档

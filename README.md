@@ -14,3 +14,8 @@
 - `node tools/test-rules.mjs` 检查连线判断，并自动打完 400 盘。
 
 每次发布前，把 `?v=` 后面的数字统一加一（index.html、style.css、js/ 里的 import 和 assets 地址），免得手机把新旧文件混着用。
+
+## 每次发布
+
+1. 把所有 `?v=` 数字统一加一。
+2. 在 `js/guide.js` 的 `NEWS` 最前面加一条（`v` 加一），玩家下次打开会看到一次版本公告。
