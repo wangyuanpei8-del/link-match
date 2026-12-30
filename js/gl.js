@@ -1,5 +1,5 @@
 // 画面：直接用 WebGL2，不带引擎，载入快、每帧省。影子和遮蔽都提前烘在顶点和贴图里
-import { SWEETS } from './sweets.js?v=2';
+import { SWEETS } from './sweets.js?v=3';
 const PITCH = 1.02, FOV = .19, KEY = (v => v.map(x => x / Math.hypot(...v)))([-.5, .95, .42]), VIEW = [0, Math.sin(PITCH), Math.cos(PITCH)], f3 = v => `vec3(${v.map(x => x.toFixed(4)).join()})`;
 export const CELLZ = 1.18, CAP = 44, NK = SWEETS.length;
 const HEAD = `#version 300 es

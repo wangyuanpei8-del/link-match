@@ -1,5 +1,5 @@
 // 消消乐模式：把 rules3.js 的结算演出来。K 是主程序给的公用工具
-import * as T from './rules3.js?v=2'; import { rng } from './rules.js?v=2'; import * as A from './audio.js?v=2'; import { th, intro } from './guide.js?v=2';
+import * as T from './rules3.js?v=3'; import { rng } from './rules.js?v=3'; import * as A from './audio.js?v=3'; import { th, intro } from './guide.js?v=3';
 export function make3(K) {
   const { $, save, store, at, mk, cx, cz, btn, sheet, toast, shout, pop, vib, st } = K; let G; const g = () => G.g;
   const place = (o, i) => { o.tx = cx(i % T.C3); o.tz = cz(i / T.C3 | 0); };
